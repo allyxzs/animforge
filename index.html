@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AnimForge — Editor de animação de sprites pixel art</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #17101f; color: #f2ecf7; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100vh; }
+  header { max-width: 1200px; margin: 0 auto; padding: 22px 18px 8px; display: flex; align-items: center; gap: 14px; }
+  #mascot { width: 56px; height: 56px; image-rendering: pixelated; border-radius: 12px; border: 2px solid #3a2b52; background: #241a33; flex: none; }
+  header h1 { font-size: 32px; letter-spacing: .5px; }
+  header h1 span { color: #ff5c8a; }
+  header p { color: #b9a8cc; font-size: 14px; margin-top: 2px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 14px 18px 30px; display: grid; grid-template-columns: 430px 1fr; gap: 18px; align-items: start; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: #241a33; border: 1px solid #3a2b52; border-radius: 14px; padding: 16px; margin-bottom: 18px; }
+  .card h2 { font-size: 17px; margin-bottom: 12px; }
+  .card h2 .tag { font-size: 11px; color: #8fd6ff; background: #2c2140; border: 1px solid #3a2b52; border-radius: 20px; padding: 2px 8px; margin-left: 6px; vertical-align: middle; font-weight: 400; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; color: #b9a8cc; margin-bottom: 6px; }
+  .field label b { color: #f2ecf7; }
+  select, input[type="text"], input[type="number"] { font: inherit; background: #17101f; color: #f2ecf7; border: 1px solid #3a2b52; border-radius: 9px; padding: 9px 10px; }
+  select { width: 100%; }
+  input[type="text"] { width: 100%; }
+  input[type="number"] { width: 70px; }
+  button { font: inherit; cursor: pointer; border: 1px solid #3a2b52; background: #2c2140; color: #f2ecf7; border-radius: 9px; padding: 8px 12px; }
+  button:hover { border-color: #ff5c8a; }
+  button.active { background: #ff5c8a; border-color: #ff5c8a; color: #fff; font-weight: 700; }
+  button.primary { background: #ff5c8a; border-color: #ff5c8a; color: #fff; font-weight: 700; }
+  button.danger { background: #4a2333; border-color: #7a3049; }
+  button:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  .row.center { justify-content: center; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  #editorWrap { text-align: center; }
+  #editor { image-rendering: pixelated; background: #17101f; border: 2px solid #3a2b52; border-radius: 12px; cursor: crosshair; touch-action: none; max-width: 100%; }
+  #dropZone { border: 2px dashed #3a2b52; border-radius: 12px; padding: 10px; margin-top: 12px; font-size: 13px; color: #b9a8cc; }
+  #dropZone.over { border-color: #ff5c8a; color: #f2ecf7; background: #2c2140; }
+  .swatches { display: flex; gap: 7px; flex-wrap: wrap; }
+  .sw { width: 30px; height: 30px; border-radius: 8px; border: 2px solid #3a2b52; cursor: pointer; padding: 0; }
+  .sw.active { border-color: #fff; outline: 2px solid #ff5c8a; }
+  .sw.erase { background: repeating-linear-gradient(45deg, #17101f 0 4px, #3a2b52 4px 8px); }
+  #previewWrap { text-align: center; }
+  #preview { width: 256px; height: 256px; image-rendering: pixelated; background: #17101f; border: 2px solid #3a2b52; border-radius: 12px; max-width: 100%; }
+  #thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  #thumbs .fr { text-align: center; font-size: 11px; color: #b9a8cc; cursor: pointer; }
+  #thumbs .fr canvas { width: 56px; height: 56px; image-rendering: pixelated; background: #17101f; border: 2px solid #3a2b52; border-radius: 8px; display: block; }
+  #thumbs .fr.sel canvas { border-color: #ff5c8a; outline: 2px solid #ff5c8a; }
+  #thumbs .fr.sel { color: #f2ecf7; font-weight: 700; }
+  .wide { grid-column: 1 / -1; }
+  #libList { list-style: none; margin-top: 10px; }
+  #libList li { display: flex; gap: 8px; align-items: center; justify-content: space-between; background: #17101f; border: 1px solid #3a2b52; border-radius: 9px; padding: 8px 10px; margin-bottom: 8px; font-size: 14px; }
+  #libList li .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #libList li .acts { display: flex; gap: 6px; flex: none; }
+  #libList li button { padding: 5px 9px; font-size: 13px; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2c2140; border: 1px solid #ff5c8a; color: #f2ecf7; border-radius: 10px; padding: 10px 16px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 50; max-width: 92vw; text-align: center; }
+  #toast.show { opacity: 1; }
+  .hint { font-size: 12px; color: #b9a8cc; margin-top: 8px; }
+  .check { font-size: 14px; display: flex; gap: 6px; align-items: center; }
+  input[type="range"] { accent-color: #ff5c8a; }
+  .fpsRow { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  .fpsRow output { min-width: 52px; text-align: center; font-weight: 700; }
+  footer { max-width: 1200px; margin: 0 auto; padding: 0 18px 30px; color: #b9a8cc; font-size: 13px; text-align: center; }
+  footer a { color: #8fd6ff; }
+</style>
+</head>
+<body>
+<header>
+  <canvas id="mascot" width="16" height="16" title="Lia"></canvas>
+  <div>
+    <h1>Anim<span>Forge</span></h1>
+    <p>Editor de animação de sprites pixel art para jogos — desenhe frame a frame e exporte GIF, folha de sprites ou JSON.</p>
+  </div>
+</header>
+
+<main>
+  <section class="card" id="editorCard">
+    <h2>✏️ Editor <span class="tag" id="frameLabel">frame 1 / 4</span></h2>
+    <div id="editorWrap">
+      <canvas id="editor" width="16" height="16"></canvas>
+    </div>
+    <div id="dropZone">Arraste um PNG aqui para importar (1 frame ou folha de sprites, conforme o modo abaixo) ou use o botão Importar PNG.</div>
+    <div class="row center" style="margin-top:14px">
+      <div class="seg" id="tools">
+        <button data-tool="pencil" class="active" title="Lápis (B)">✏️ Lápis</button>
+        <button data-tool="eraser" title="Borracha (E)">🧽 Borracha</button>
+        <button data-tool="fill" title="Preenchimento (G)">🪣 Preencher</button>
+        <button data-tool="picker" title="Conta-gotas (I)">💧 Conta-gotas</button>
+      </div>
+    </div>
+    <div class="row center">
+      <button id="btnUndo" title="Desfazer (Ctrl+Z)">↩ Desfazer</button>
+      <button id="btnRedo" title="Refazer (Ctrl+Y)">↪ Refazer</button>
+      <label class="check"><input type="checkbox" id="chkGrid" checked> Grade</label>
+    </div>
+    <div class="field" style="margin-top:14px">
+      <label>Paleta — clique numa cor para pintar</label>
+      <div class="swatches" id="palette"></div>
+      <div class="row" style="margin-top:10px">
+        <label for="customColor" style="font-size:13px;color:#b9a8cc">Cor personalizada:</label>
+        <input type="color" id="customColor" value="#ff5c8a">
+        <button id="btnCustomColor">Usar esta cor</button>
+        <span id="curColor" style="font-size:13px;color:#b9a8cc"></span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field" style="flex:1;min-width:140px;margin-bottom:0">
+        <label for="selSize">Tamanho da grade</label>
+        <select id="selSize">
+          <option value="16" selected>16 × 16</option>
+          <option value="32">32 × 32</option>
+        </select>
+      </div>
+      <div class="field" style="flex:1;min-width:140px;margin-bottom:0">
+        <label for="selZoom">Zoom do editor</label>
+        <select id="selZoom">
+          <option value="10">10×</option>
+          <option value="14">14×</option>
+          <option value="20" selected>20×</option>
+          <option value="26">26×</option>
+        </select>
+      </div>
+    </div>
+    <p class="hint">Trocar para 32×32 reinicia o desenho (é preciso confirmar clicando de novo). Atalhos: B lápis, E borracha, G preencher, I conta-gotas, Ctrl+Z desfazer, Ctrl+Y refazer.</p>
+  </section>
+
+  <div>
+    <section class="card" id="previewCard">
+      <h2>▶️ Prévia animada</h2>
+      <div id="previewWrap"><canvas id="preview" width="16" height="16"></canvas></div>
+      <div class="row center">
+        <button id="btnPlay" class="primary">⏸ Pausar</button>
+        <label class="check"><input type="checkbox" id="chkPingpong"> Ping-pong (vai-e-volta)</label>
+      </div>
+      <div class="fpsRow" style="margin-top:12px">
+        <label for="fpsRange">Velocidade:</label>
+        <input type="range" id="fpsRange" min="1" max="24" value="8" style="width:160px">
+        <input type="number" id="fpsNum" min="1" max="24" value="8">
+        <output id="fpsOut">8 fps</output>
+      </div>
+      <div class="row center">
+        <span style="font-size:13px;color:#b9a8cc">Onion skin:</span>
+        <label class="check"><input type="checkbox" id="chkOnionPrev"> anterior (vermelho)</label>
+        <label class="check"><input type="checkbox" id="chkOnionNext"> próximo (azul)</label>
+      </div>
+      <div class="row center" style="margin-top:14px">
+        <span style="font-size:13px;color:#b9a8cc">Presets:</span>
+        <button data-preset="lia">🚶‍♀️ Lia andando</button>
+        <button data-preset="slime">🟢 Slime pulando</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>💾 Biblioteca &amp; autosave</h2>
+      <div class="field">
+        <label for="animName">Nome da animação</label>
+        <input type="text" id="animName" value="Lia andando" maxlength="60">
+      </div>
+      <div class="row">
+        <input type="text" id="saveName" placeholder="Nome para salvar na biblioteca" maxlength="60" style="flex:1;min-width:160px">
+        <button id="btnSaveLib" class="primary">Salvar na biblioteca</button>
+      </div>
+      <ul id="libList"></ul>
+      <p class="hint">A animação atual é salva automaticamente neste navegador. A biblioteca vive só no localStorage — use o JSON para guardar de verdade.</p>
+    </section>
+  </div>
+
+  <section class="card wide">
+    <h2>🎞️ Timeline <span class="tag" id="tlCount">4 / 24 frames</span></h2>
+    <div id="thumbs"></div>
+    <div class="row">
+      <button id="btnAddFrame" class="primary">＋ Adicionar frame</button>
+      <button id="btnDupFrame">⧉ Duplicar</button>
+      <button id="btnDelFrame" class="danger">🗑 Excluir</button>
+      <button id="btnMoveLeft">← Mover</button>
+      <button id="btnMoveRight">Mover →</button>
+      <button id="btnClearFrame">🧹 Limpar frame</button>
+    </div>
+  </section>
+
+  <section class="card wide">
+    <h2>📥 Importar &amp; exportar</h2>
+    <div class="row">
+      <div class="field" style="margin-bottom:0">
+        <label for="selImportMode">Modo de importação do PNG</label>
+        <select id="selImportMode" style="width:220px">
+          <option value="frame" selected>1 frame (redimensiona p/ grade)</option>
+          <option value="sheet">Folha de sprites (fatiar)</option>
+        </select>
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <label for="inpCols">Colunas da folha</label>
+        <input type="number" id="inpCols" min="1" max="24" value="4">
+      </div>
+      <button id="btnImportPng">📥 Importar PNG…</button>
+      <input type="file" id="fileImport" accept="image/png,image/gif" hidden>
+    </div>
+    <p class="hint">Na folha, cada fatia vira um frame (até 24 no total). Pixels brancos puros (255,255,255) viram transparente. Imagens com fundo colorido não ficam transparentes.</p>
+    <div class="row" style="margin-top:14px">
+      <button id="btnGif" class="primary">🎬 Exportar GIF animado</button>
+      <button id="btnSheet">🖼 Exportar folha PNG</button>
+      <button id="btnJson">📄 Exportar JSON</button>
+      <button id="btnJsonImport">📄 Importar JSON…</button>
+      <input type="file" id="fileJsonImport" accept="application/json,.json" hidden>
+    </div>
+  </section>
+</main>
+
+<footer>
+  AnimForge 1.0.0 — parte da família Forge. Feito com ♥ e JavaScript puro — suas animações nunca saem do seu navegador.
+</footer>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ============ constantes ============ */
+const VERSION = "1.0.0";
+const MAX_FRAMES = 24;
+const LS_CURRENT = "animforge_current_v1";
+const LS_SAVED = "animforge_saved_v1";
+const LIA_COLORS = { H: "#99293f", S: "#eaa886", E: "#2f6fd0", B: "#23232b", W: "#f5f5f5" };
+const LIA_MAP = [
+  "....HHHHHHHH....", "...HHHHHHHHHH...", "..HHHHHHHHHHHH..", "..HHSSSSSSSSHH..",
+  "..HSSSSSSSSSSH..", "..HSSESSSSESSH..", "..HSSSSSSSSSSH..", "...SSSSSSSSSS...",
+  "...SSSSSSSSSS...", "....HHHHHHHH....", "...HHHHHHHHHH...", "..HHHHBBBBHHHH..",
+  "..HHHBBBBBBHHH..", "..HHBBBBBBBBHH..", "...BBBBBBBBBB...", "...WW......WW..."
+];
+const PALETTE = ["#99293f", "#eaa886", "#2f6fd0", "#23232b", "#f5f5f5", "#e23b3b", "#f08a1d",
+  "#f5d90a", "#2e9e5b", "#7ed957", "#7ec8f5", "#8a4fd0", "#ff5c8a", "#8a5a2b", "#9a9a9a", "#1d6b3a"];
+
+/* ============ estado ============ */
+let size = 16;
+let frames = [];
+let current = 0;
+let fps = 8;
+let pingpong = false;
+let playing = true;
+let tool = "pencil";
+let color = "#99293f";
+let onion = { prev: false, next: false };
+let showGrid = true;
+let zoom = 20;
+let animName = "Lia andando";
+let undoStack = [];
+let redoStack = [];
+let drawing = false;
+let lastCell = null;
+let previewIdx = 0;
+let previewDir = 1;
+let previewLast = 0;
+
+const $ = (id) => document.getElementById(id);
+const editor = $("editor"), preview = $("preview"), mascot = $("mascot");
+
+/* ============ helpers de grade ============ */
+function emptyGrid(n) { return new Array(n * n).fill(null); }
+function cloneFrame(f) { return f.slice(); }
+function cloneFrames(fs) { return fs.map(cloneFrame); }
+
+function liaGrid(legVariant) {
+  const g = emptyGrid(16);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const ch = LIA_MAP[y][x];
+    if (ch !== ".") g[y * 16 + x] = LIA_COLORS[ch];
+  }
+  // pernas: as meias brancas ficam só na linha 15 (a linha 14 é a barra do vestido);
+  // a variante muda as colunas das meias para simular o passo
+  const variants = [
+    [3, 4, 11, 12],
+    [2, 3, 12, 13],
+    [5, 6, 9, 10],
+    [2, 3, 11, 12]
+  ];
+  const v = variants[legVariant % 4];
+  for (const x of [2, 3, 4, 5, 6, 9, 10, 11, 12, 13]) g[15 * 16 + x] = null;
+  for (const x of v) g[15 * 16 + x] = "#f5f5f5";
+  return g;
+}
+
+function slimeFrame(phase) {
+  const g = emptyGrid(16);
+  const shapes = [
+    { cx: 7.5, cy: 10.5, rx: 5.5, ry: 4.0 },
+    { cx: 7.5, cy: 8.5, rx: 4.5, ry: 5.5 },
+    { cx: 7.5, cy: 11.5, rx: 6.5, ry: 2.8 },
+    { cx: 7.5, cy: 9.5, rx: 5.0, ry: 5.0 }
+  ];
+  const s = shapes[phase % 4];
+  const inBlob = (x, y) => {
+    const dx = (x + 0.5 - s.cx) / s.rx, dy = (y + 0.5 - s.cy) / s.ry;
+    return dx * dx + dy * dy <= 1;
+  };
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    if (!inBlob(x, y)) continue;
+    // borda mais escura: pixel dentro mas vizinho fora
+    const edge = !inBlob(x - 1, y) || !inBlob(x + 1, y) || !inBlob(x, y - 1) || !inBlob(x, y + 1);
+    g[y * 16 + x] = edge ? "#1d6b3a" : "#2e9e5b";
+  }
+  // brilho
+  const hy = Math.round(s.cy - s.ry * 0.55), hx = Math.round(s.cx - s.rx * 0.45);
+  if (inBlob(hx, hy)) g[hy * 16 + hx] = "#7ed957";
+  if (inBlob(hx + 1, hy)) g[hy * 16 + hx + 1] = "#7ed957";
+  // olhos: brancos 2x2 com pupila, posição relativa ao topo do corpo
+  const ey = Math.round(s.cy - s.ry * 0.30);
+  const exL = Math.round(s.cx - s.rx * 0.45), exR = Math.round(s.cx + s.rx * 0.45) - 1;
+  for (const ex of [exL, exR]) {
+    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+      if (inBlob(ex + dx, ey + dy)) g[(ey + dy) * 16 + ex + dx] = "#ffffff";
+    }
+    if (inBlob(ex + 1, ey + 1)) g[(ey + 1) * 16 + ex + 1] = "#23232b";
+  }
+  return g;
+}
+
+function presetLia() {
+  return { name: "Lia andando", size: 16, fps: 8, frames: [0, 1, 2, 3].map(liaGrid) };
+}
+function presetSlime() {
+  return { name: "Slime pulando", size: 16, fps: 8, frames: [0, 1, 2, 3].map(slimeFrame) };
+}
+
+/* ============ desenho ============ */
+function drawGridOn(ctx, n, grid, scale) {
+  ctx.imageSmoothingEnabled = false;
+  // xadrez de transparência
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    ctx.fillStyle = (x + y) % 2 ? "#1d1428" : "#241a33";
+    ctx.fillRect(x * scale, y * scale, scale, scale);
+  }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const c = grid[y * n + x];
+    if (c) { ctx.fillStyle = c; ctx.fillRect(x * scale, y * scale, scale, scale); }
+  }
+}
+function drawFrameOnto(ctx, n, grid, scale) {
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, n * scale, n * scale);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const c = grid[y * n + x];
+    if (c) { ctx.fillStyle = c; ctx.fillRect(x * scale, y * scale, scale, scale); }
+  }
+}
+function drawGhost(ctx, n, grid, scale, rgba) {
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    if (grid[y * n + x]) { ctx.fillStyle = rgba; ctx.fillRect(x * scale, y * scale, scale, scale); }
+  }
+}
+
+function renderEditor() {
+  editor.width = size; editor.height = size;
+  editor.style.width = (size * zoom) + "px";
+  editor.style.height = (size * zoom) + "px";
+  const ctx = editor.getContext("2d");
+  const scale = 1; // canvas interno = grade; o zoom é CSS
+  drawGridOn(ctx, size, frames[current], scale);
+  if (onion.prev && frames.length > 1) {
+    const prev = frames[(current - 1 + frames.length) % frames.length];
+    drawGhost(ctx, size, prev, scale, "rgba(255,60,60,0.45)");
+  }
+  if (onion.next && frames.length > 1) {
+    const next = frames[(current + 1) % frames.length];
+    drawGhost(ctx, size, next, scale, "rgba(60,120,255,0.45)");
+  }
+  // redesenha o frame atual por cima do fantasma
+  const cur = frames[current];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const c = cur[y * size + x];
+    if (c) { ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1); }
+  }
+  if (showGrid) {
+    ctx.strokeStyle = "rgba(255,255,255,0.10)";
+    ctx.lineWidth = 0.05;
+    ctx.beginPath();
+    for (let i = 1; i < size; i++) {
+      ctx.moveTo(i, 0); ctx.lineTo(i, size);
+      ctx.moveTo(0, i); ctx.lineTo(size, i);
+    }
+    ctx.stroke();
+  }
+}
+
+function renderPreviewFrame(idx) {
+  idx = Math.max(0, Math.min(idx, frames.length - 1));
+  previewIdx = idx;
+  preview.width = size; preview.height = size;
+  const ctx = preview.getContext("2d");
+  drawFrameOnto(ctx, size, frames[idx], 1);
+}
+
+function renderThumbs() {
+  const wrap = $("thumbs");
+  wrap.innerHTML = "";
+  frames.forEach((f, i) => {
+    const d = document.createElement("div");
+    d.className = "fr" + (i === current ? " sel" : "");
+    const c = document.createElement("canvas");
+    c.width = size; c.height = size;
+    drawFrameOnto(c.getContext("2d"), size, f, 1);
+    d.appendChild(c);
+    const lbl = document.createElement("div");
+    lbl.textContent = "frame " + (i + 1);
+    d.appendChild(lbl);
+    d.addEventListener("click", () => { selectFrame(i); });
+    wrap.appendChild(d);
+  });
+  $("tlCount").textContent = frames.length + " / " + MAX_FRAMES + " frames";
+  $("frameLabel").textContent = "frame " + (current + 1) + " / " + frames.length;
+}
+
+function renderMascot() {
+  const ctx = mascot.getContext("2d");
+  const g = liaGrid(0);
+  drawFrameOnto(ctx, 16, g, 1);
+}
+
+function renderAll() {
+  renderEditor();
+  renderPreviewFrame(previewIdx);
+  renderThumbs();
+  $("animName").value = animName;
+}
+
+/* ============ toast ============ */
+let toastTimer = null;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+/* ============ persistência ============ */
+let saveTimer = null;
+function autosave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(LS_CURRENT, JSON.stringify(exportJSONData()));
+    } catch (e) { /* localStorage cheio ou indisponível */ }
+  }, 200);
+}
+function loadSavedList() {
+  try { return JSON.parse(localStorage.getItem(LS_SAVED) || "[]"); } catch (e) { return []; }
+}
+function renderLibrary() {
+  const list = loadSavedList();
+  const ul = $("libList");
+  ul.innerHTML = "";
+  if (!list.length) {
+    const li = document.createElement("li");
+    li.textContent = "Nenhuma animação salva ainda.";
+    ul.appendChild(li);
+    return;
+  }
+  list.forEach((item, i) => {
+    const li = document.createElement("li");
+    const nm = document.createElement("span");
+    nm.className = "nm";
+    nm.textContent = item.name + " (" + (item.data.frames ? item.data.frames.length : 0) + " frames)";
+    const acts = document.createElement("div");
+    acts.className = "acts";
+    const bLoad = document.createElement("button");
+    bLoad.textContent = "Carregar";
+    bLoad.addEventListener("click", () => {
+      const r = importJSONData(item.data);
+      if (r.ok) { toast("Animação \"" + item.name + "\" carregada."); } else { toast(r.error); }
+    });
+    const bDel = document.createElement("button");
+    bDel.textContent = "Excluir";
+    bDel.className = "danger";
+    bDel.addEventListener("click", () => {
+      const l = loadSavedList();
+      l.splice(i, 1);
+      localStorage.setItem(LS_SAVED, JSON.stringify(l));
+      renderLibrary();
+      toast("Animação excluída da biblioteca.");
+    });
+    acts.appendChild(bLoad); acts.appendChild(bDel);
+    li.appendChild(nm); li.appendChild(acts);
+    ul.appendChild(li);
+  });
+}
+
+/* ============ JSON ============ */
+function exportJSONData() {
+  return { app: "animforge", version: VERSION, name: animName, size: size, fps: fps, frames: cloneFrames(frames) };
+}
+function validateAnimData(d) {
+  if (!d || typeof d !== "object") return "JSON inválido: não é um objeto.";
+  if (d.app !== "animforge") return "JSON inválido: não é uma animação do AnimForge (app diferente de \"animforge\").";
+  if (!Array.isArray(d.frames) || d.frames.length === 0 || d.frames.length > MAX_FRAMES)
+    return "JSON inválido: frames ausentes ou fora do limite (1–24).";
+  const n = d.size === 32 ? 32 : 16;
+  for (const f of d.frames) {
+    if (!Array.isArray(f) || f.length !== n * n) return "JSON inválido: frame com tamanho errado.";
+    for (const px of f) {
+      if (px !== null && (typeof px !== "string" || !/^#[0-9a-fA-F]{6}$/.test(px)))
+        return "JSON inválido: pixel com cor inválida.";
+    }
+  }
+  if (d.fps !== undefined && (typeof d.fps !== "number" || d.fps < 1 || d.fps > 24))
+    return "JSON inválido: fps fora do intervalo 1–24.";
+  return null;
+}
+function importJSONData(d) {
+  const err = validateAnimData(d);
+  if (err) return { ok: false, error: err };
+  size = d.size === 32 ? 32 : 16;
+  frames = cloneFrames(d.frames);
+  current = 0; previewIdx = 0; previewDir = 1;
+  fps = d.fps || 8;
+  animName = typeof d.name === "string" && d.name ? d.name : "Sem nome";
+  undoStack = []; redoStack = [];
+  $("selSize").value = String(size);
+  syncFpsUI();
+  renderAll(); autosave();
+  return { ok: true };
+}
+
+/* ============ undo / redo ============ */
+function pushUndo(frameIdx) {
+  const f = frameIdx === undefined ? current : frameIdx;
+  undoStack.push({ frame: f, data: cloneFrame(frames[f]) });
+  if (undoStack.length > 100) undoStack.shift();
+  redoStack = [];
+}
+function doUndo() {
+  const s = undoStack.pop();
+  if (!s) { toast("Nada para desfazer."); return; }
+  redoStack.push({ frame: s.frame, data: cloneFrame(frames[s.frame]) });
+  frames[s.frame] = s.data;
+  current = s.frame;
+  renderAll(); autosave();
+}
+function doRedo() {
+  const s = redoStack.pop();
+  if (!s) { toast("Nada para refazer."); return; }
+  undoStack.push({ frame: s.frame, data: cloneFrame(frames[s.frame]) });
+  frames[s.frame] = s.data;
+  current = s.frame;
+  renderAll(); autosave();
+}
+
+/* ============ ferramentas de desenho ============ */
+function cellFromEvent(e) {
+  const r = editor.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / r.width * size);
+  const y = Math.floor((e.clientY - r.top) / r.height * size);
+  if (x < 0 || y < 0 || x >= size || y >= size) return null;
+  return { x, y };
+}
+function setPixel(i, x, y, c) { frames[i][y * size + x] = c; }
+function floodFill(i, x, y, c) {
+  const f = frames[i];
+  const target = f[y * size + x];
+  if (target === c) return;
+  const stack = [[x, y]];
+  while (stack.length) {
+    const [cx, cy] = stack.pop();
+    if (cx < 0 || cy < 0 || cx >= size || cy >= size) continue;
+    if (f[cy * size + cx] !== target) continue;
+    f[cy * size + cx] = c;
+    stack.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
+  }
+}
+function applyToolAt(cell) {
+  if (!cell) return;
+  const { x, y } = cell;
+  if (tool === "pencil") setPixel(current, x, y, color);
+  else if (tool === "eraser") setPixel(current, x, y, null);
+  else if (tool === "fill") floodFill(current, x, y, color);
+  else if (tool === "picker") {
+    const c = frames[current][y * size + x];
+    if (c) { setColor(c); toast("Cor capturada: " + c); }
+    else toast("Pixel transparente — nada para capturar.");
+  }
+}
+editor.addEventListener("pointerdown", (e) => {
+  const cell = cellFromEvent(e);
+  if (!cell) return;
+  e.preventDefault();
+  editor.setPointerCapture(e.pointerId);
+  if (tool === "picker") { applyToolAt(cell); return; }
+  pushUndo();
+  drawing = true;
+  lastCell = cell;
+  applyToolAt(cell);
+  renderAll();
+});
+editor.addEventListener("pointermove", (e) => {
+  if (!drawing) return;
+  const cell = cellFromEvent(e);
+  if (!cell) return;
+  if (tool === "fill" || tool === "picker") return;
+  if (lastCell && lastCell.x === cell.x && lastCell.y === cell.y) return;
+  lastCell = cell;
+  applyToolAt(cell);
+  renderAll();
+});
+editor.addEventListener("pointerup", () => {
+  if (drawing) { drawing = false; autosave(); }
+});
+editor.addEventListener("pointercancel", () => { drawing = false; });
+
+/* ============ timeline ============ */
+function selectFrame(i) {
+  current = Math.max(0, Math.min(frames.length - 1, i));
+  renderAll();
+}
+function addFrame(copyFrom) {
+  if (frames.length >= MAX_FRAMES) { toast("Limite de 24 frames atingido."); return false; }
+  const base = copyFrom !== undefined ? cloneFrame(frames[copyFrom]) : emptyGrid(size);
+  frames.splice(current + 1, 0, base);
+  current = current + 1;
+  renderAll(); autosave();
+  return true;
+}
+$("btnAddFrame").addEventListener("click", () => addFrame());
+$("btnDupFrame").addEventListener("click", () => { if (addFrame(current)) toast("Frame duplicado."); });
+$("btnDelFrame").addEventListener("click", () => {
+  if (frames.length <= 1) { toast("A animação precisa de pelo menos 1 frame."); return; }
+  frames.splice(current, 1);
+  if (current >= frames.length) current = frames.length - 1;
+  renderAll(); autosave();
+});
+$("btnMoveLeft").addEventListener("click", () => {
+  if (current === 0) return;
+  [frames[current - 1], frames[current]] = [frames[current], frames[current - 1]];
+  current--;
+  renderAll(); autosave();
+});
+$("btnMoveRight").addEventListener("click", () => {
+  if (current >= frames.length - 1) return;
+  [frames[current + 1], frames[current]] = [frames[current], frames[current + 1]];
+  current++;
+  renderAll(); autosave();
+});
+$("btnClearFrame").addEventListener("click", () => {
+  pushUndo();
+  frames[current] = emptyGrid(size);
+  renderAll(); autosave();
+  toast("Frame limpo.");
+});
+
+/* ============ ferramentas / paleta ============ */
+function setTool(t) {
+  tool = t;
+  document.querySelectorAll("#tools button").forEach(b => b.classList.toggle("active", b.dataset.tool === t));
+}
+document.querySelectorAll("#tools button").forEach(b =>
+  b.addEventListener("click", () => setTool(b.dataset.tool)));
+$("btnUndo").addEventListener("click", doUndo);
+$("btnRedo").addEventListener("click", doRedo);
+$("chkGrid").addEventListener("change", (e) => { showGrid = e.target.checked; renderEditor(); });
+$("selZoom").addEventListener("change", (e) => { zoom = parseInt(e.target.value, 10); renderEditor(); });
+
+function setColor(c) {
+  color = c.toLowerCase();
+  document.querySelectorAll("#palette .sw").forEach(s =>
+    s.classList.toggle("active", s.dataset.color === color));
+  $("curColor").textContent = "cor atual: " + color;
+  $("customColor").value = /^#[0-9a-f]{6}$/.test(color) ? color : "#ff5c8a";
+}
+(function buildPalette() {
+  const wrap = $("palette");
+  PALETTE.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "sw";
+    b.style.background = c;
+    b.dataset.color = c;
+    b.title = c;
+    b.addEventListener("click", () => setColor(c));
+    wrap.appendChild(b);
+  });
+})();
+$("btnCustomColor").addEventListener("click", () => setColor($("customColor").value));
+$("customColor").addEventListener("input", (e) => setColor(e.target.value));
+setColor("#99293f");
+
+/* tamanho da grade (32×32 reinicia — confirmação em dois cliques) */
+let pendingSize = null, pendingTimer = null;
+$("selSize").addEventListener("change", (e) => {
+  const want = parseInt(e.target.value, 10);
+  if (want === size) return;
+  if (pendingSize !== want) {
+    pendingSize = want;
+    e.target.value = String(size);
+    toast("Trocar para " + want + "×" + want + " reinicia o desenho — selecione de novo para confirmar.");
+    clearTimeout(pendingTimer);
+    pendingTimer = setTimeout(() => { pendingSize = null; }, 4000);
+    return;
+  }
+  pendingSize = null;
+  clearTimeout(pendingTimer);
+  size = want;
+  frames = [emptyGrid(size)];
+  current = 0; previewIdx = 0; previewDir = 1;
+  undoStack = []; redoStack = [];
+  animName = "Nova animação";
+  renderAll(); autosave();
+  toast("Grade " + size + "×" + size + " — desenho reiniciado.");
+});
+
+/* ============ onion skin / fps / play ============ */
+$("chkOnionPrev").addEventListener("change", (e) => { onion.prev = e.target.checked; renderEditor(); });
+$("chkOnionNext").addEventListener("change", (e) => { onion.next = e.target.checked; renderEditor(); });
+function syncFpsUI() {
+  $("fpsRange").value = fps;
+  $("fpsNum").value = fps;
+  $("fpsOut").textContent = fps + " fps";
+}
+function setFps(n) {
+  fps = Math.max(1, Math.min(24, Math.round(n) || 8));
+  syncFpsUI(); autosave();
+}
+$("fpsRange").addEventListener("input", (e) => setFps(parseInt(e.target.value, 10)));
+$("fpsNum").addEventListener("change", (e) => setFps(parseInt(e.target.value, 10)));
+$("chkPingpong").addEventListener("change", (e) => { pingpong = e.target.checked; previewDir = 1; autosave(); });
+$("btnPlay").addEventListener("click", () => {
+  playing = !playing;
+  $("btnPlay").textContent = playing ? "⏸ Pausar" : "▶️ Tocar";
+});
+function tickPreview(now) {
+  if (playing && frames.length > 1) {
+    const interval = 1000 / fps;
+    if (now - previewLast >= interval) {
+      previewLast = now;
+      if (pingpong) {
+        previewIdx += previewDir;
+        if (previewIdx >= frames.length - 1) { previewIdx = frames.length - 1; previewDir = -1; }
+        if (previewIdx <= 0) { previewIdx = 0; previewDir = 1; }
+      } else {
+        previewIdx = (previewIdx + 1) % frames.length;
+      }
+      renderPreviewFrame(previewIdx);
+    }
+  } else {
+    previewLast = now;
+  }
+  requestAnimationFrame(tickPreview);
+}
+
+/* ============ presets ============ */
+document.querySelectorAll("[data-preset]").forEach(b =>
+  b.addEventListener("click", () => {
+    const p = b.dataset.preset === "lia" ? presetLia() : presetSlime();
+    size = p.size;
+    frames = cloneFrames(p.frames);
+    current = 0; previewIdx = 0; previewDir = 1;
+    fps = p.fps; animName = p.name;
+    undoStack = []; redoStack = [];
+    $("selSize").value = String(size);
+    syncFpsUI();
+    renderAll(); autosave();
+    toast("Preset \"" + p.name + "\" aplicado (" + frames.length + " frames).");
+  }));
+
+/* ============ nome / biblioteca ============ */
+$("animName").addEventListener("change", (e) => {
+  animName = e.target.value.trim() || "Sem nome";
+  autosave();
+});
+$("btnSaveLib").addEventListener("click", () => {
+  const name = $("saveName").value.trim() || animName;
+  const list = loadSavedList();
+  const data = exportJSONData();
+  const idx = list.findIndex(x => x.name === name);
+  if (idx >= 0) list[idx] = { name, data };
+  else list.push({ name, data });
+  try {
+    localStorage.setItem(LS_SAVED, JSON.stringify(list));
+    renderLibrary();
+    toast("Animação \"" + name + "\" salva na biblioteca.");
+  } catch (e) { toast("Não foi possível salvar (localStorage indisponível)."); }
+});
+
+/* ============ importar PNG ============ */
+function imageToGrid(img, n) {
+  const c = document.createElement("canvas");
+  c.width = n; c.height = n;
+  const ctx = c.getContext("2d");
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(img, 0, 0, n, n);
+  const d = ctx.getImageData(0, 0, n, n).data;
+  const g = emptyGrid(n);
+  for (let i = 0; i < n * n; i++) {
+    const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2], a = d[i * 4 + 3];
+    if (a < 16) { g[i] = null; continue; }
+    if (r >= 250 && gg >= 250 && b >= 250) { g[i] = null; continue; } // branco puro vira transparente
+    g[i] = "#" + [r, gg, b].map(v => v.toString(16).padStart(2, "0")).join("");
+  }
+  return g;
+}
+function loadImage(dataURL) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("não foi possível ler a imagem"));
+    img.src = dataURL;
+  });
+}
+async function importImageDataURL(dataURL) {
+  const mode = $("selImportMode").value;
+  const cols = Math.max(1, Math.min(24, parseInt($("inpCols").value, 10) || 4));
+  let img;
+  try { img = await loadImage(dataURL); }
+  catch (e) { toast("Importação falhou: " + e.message); return { ok: false, error: e.message }; }
+  if (mode === "frame") {
+    if (frames.length >= MAX_FRAMES) { toast("Limite de 24 frames atingido."); return { ok: false, error: "limite" }; }
+    const g = imageToGrid(img, size);
+    frames.splice(current + 1, 0, g);
+    current = current + 1;
+    renderAll(); autosave();
+    toast("PNG importado como frame " + (current + 1) + ".");
+    return { ok: true, added: 1 };
+  }
+  // folha: fatia em colunas
+  const sliceW = Math.floor(img.naturalWidth / cols);
+  const sliceH = img.naturalHeight;
+  if (sliceW < 1 || sliceH < 1) { toast("Folha inválida: colunas demais para a largura."); return { ok: false, error: "folha inválida" }; }
+  const room = MAX_FRAMES - frames.length;
+  const take = Math.min(cols, room);
+  if (take <= 0) { toast("Limite de 24 frames atingido."); return { ok: false, error: "limite" }; }
+  const added = [];
+  for (let k = 0; k < take; k++) {
+    const c = document.createElement("canvas");
+    c.width = sliceW; c.height = sliceH;
+    const ctx = c.getContext("2d");
+    ctx.drawImage(img, k * sliceW, 0, sliceW, sliceH, 0, 0, sliceW, sliceH);
+    added.push(imageToGrid(c, size));
+  }
+  frames.push(...added);
+  current = frames.length - added.length;
+  renderAll(); autosave();
+  toast("Folha importada: " + added.length + " frame(s) adicionado(s).");
+  return { ok: true, added: added.length };
+}
+$("btnImportPng").addEventListener("click", () => $("fileImport").click());
+$("fileImport").addEventListener("change", (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => importImageDataURL(r.result);
+  r.readAsDataURL(f);
+  e.target.value = "";
+});
+const dropZone = $("dropZone");
+["dragenter", "dragover"].forEach(ev => dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.remove("over"); }));
+dropZone.addEventListener("drop", (e) => {
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!f) return;
+  if (!/^image\//.test(f.type)) { toast("Só imagens PNG/GIF podem ser importadas."); return; }
+  const r = new FileReader();
+  r.onload = () => importImageDataURL(r.result);
+  r.readAsDataURL(f);
+});
+
+/* ============ exportar: GIF (codificador GIF89a + LZW) ============ */
+function gifLzw(indices, minCodeSize) {
+  const clearCode = 1 << minCodeSize;
+  const eoiCode = clearCode + 1;
+  let codeSize = minCodeSize + 1;
+  let nextCode = eoiCode + 1;
+  const dict = new Map();
+  const out = [];
+  let bitBuf = 0, bitCnt = 0;
+  function emit(code) {
+    bitBuf |= code << bitCnt;
+    bitCnt += codeSize;
+    while (bitCnt >= 8) { out.push(bitBuf & 0xff); bitBuf >>= 8; bitCnt -= 8; }
+  }
+  emit(clearCode);
+  let prefix = indices[0];
+  for (let i = 1; i < indices.length; i++) {
+    const k = indices[i];
+    const key = prefix * 256 + k;
+    if (dict.has(key)) { prefix = dict.get(key); }
+    else {
+      emit(prefix);
+      dict.set(key, nextCode++);
+      if (nextCode < 4096 && nextCode === (1 << codeSize)) codeSize++;
+      if (nextCode > 4095) { emit(clearCode); dict.clear(); codeSize = minCodeSize + 1; nextCode = eoiCode + 1; }
+      prefix = k;
+    }
+  }
+  emit(prefix);
+  emit(eoiCode);
+  if (bitCnt > 0) out.push(bitBuf & 0xff);
+  return out;
+}
+function exportGIFBytes() {
+  // paleta global: índice 0 = transparente
+  const palMap = new Map();
+  const pal = [[0, 0, 0]];
+  for (const f of frames) for (const px of f) {
+    if (px && !palMap.has(px)) {
+      palMap.set(px, pal.length);
+      pal.push([parseInt(px.slice(1, 3), 16), parseInt(px.slice(3, 5), 16), parseInt(px.slice(5, 7), 16)]);
+    }
+  }
+  let palSize = 2;
+  while (palSize < pal.length) palSize *= 2;
+  while (pal.length < palSize) pal.push([0, 0, 0]);
+  const gctBits = Math.log2(palSize) - 1;
+  const minCodeSize = Math.max(2, Math.log2(palSize));
+  const delay = Math.max(2, Math.round(100 / fps));
+  const bytes = [];
+  const pushStr = (s) => { for (let i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i)); };
+  pushStr("GIF89a");
+  bytes.push(size & 0xff, (size >> 8) & 0xff, size & 0xff, (size >> 8) & 0xff);
+  bytes.push(0xF0 | gctBits, 0, 0); // GCT presente, 8 bits/cor
+  for (const [r, g, b] of pal) bytes.push(r, g, b);
+  // extensão Netscape (loop infinito)
+  bytes.push(0x21, 0xFF, 0x0B);
+  pushStr("NETSCAPE2.0");
+  bytes.push(0x03, 0x01, 0x00, 0x00, 0x00);
+  for (const f of frames) {
+    // GCE: disposal 2 (restaurar fundo), flag transparente
+    bytes.push(0x21, 0xF9, 0x04, (2 << 2) | 1, delay & 0xff, (delay >> 8) & 0xff, 0x00, 0x00);
+    bytes.push(0x2C, 0, 0, 0, 0, size & 0xff, (size >> 8) & 0xff, size & 0xff, (size >> 8) & 0xff, 0x00);
+    const indices = f.map(px => (px ? palMap.get(px) : 0));
+    const compressed = gifLzw(indices, minCodeSize);
+    bytes.push(minCodeSize);
+    for (let i = 0; i < compressed.length; i += 255) {
+      const chunk = compressed.slice(i, i + 255);
+      bytes.push(chunk.length, ...chunk);
+    }
+    bytes.push(0x00);
+  }
+  bytes.push(0x3B);
+  return new Uint8Array(bytes);
+}
+function bytesToBase64(bytes) {
+  let bin = "";
+  const CHUNK = 8192;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+  }
+  return btoa(bin);
+}
+function downloadBlob(blob, filename) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function slugify(s) {
+  return (s || "animacao").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "animacao";
+}
+$("btnGif").addEventListener("click", () => {
+  const bytes = exportGIFBytes();
+  downloadBlob(new Blob([bytes], { type: "image/gif" }), slugify(animName) + ".gif");
+  toast("GIF exportado (" + frames.length + " frames, " + bytes.length + " bytes).");
+});
+$("btnSheet").addEventListener("click", () => {
+  const url = exportSheetDataURL();
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = slugify(animName) + "-folha.png";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  toast("Folha PNG exportada (" + frames.length + " frames em linha).");
+});
+$("btnJson").addEventListener("click", () => {
+  downloadBlob(new Blob([JSON.stringify(exportJSONData(), null, 2)], { type: "application/json" }),
+    slugify(animName) + ".json");
+  toast("JSON exportado.");
+});
+$("btnJsonImport").addEventListener("click", () => $("fileJsonImport").click());
+$("fileJsonImport").addEventListener("change", (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    let d;
+    try { d = JSON.parse(r.result); }
+    catch (err) { toast("JSON inválido: o arquivo não é um JSON válido."); e.target.value = ""; return; }
+    const res = importJSONData(d);
+    toast(res.ok ? "JSON importado: \"" + animName + "\"." : res.error);
+    e.target.value = "";
+  };
+  r.readAsText(f);
+});
+function exportSheetDataURL() {
+  const c = document.createElement("canvas");
+  c.width = frames.length * size;
+  c.height = size;
+  const ctx = c.getContext("2d");
+  frames.forEach((f, i) => {
+    const tmp = document.createElement("canvas");
+    tmp.width = size; tmp.height = size;
+    drawFrameOnto(tmp.getContext("2d"), size, f, 1);
+    ctx.drawImage(tmp, i * size, 0);
+  });
+  return c.toDataURL("image/png");
+}
+
+/* ============ teclado ============ */
+document.addEventListener("keydown", (e) => {
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "select" || tag === "textarea") return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); doUndo(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); doRedo(); }
+  else if (e.key.toLowerCase() === "b") setTool("pencil");
+  else if (e.key.toLowerCase() === "e") setTool("eraser");
+  else if (e.key.toLowerCase() === "g") setTool("fill");
+  else if (e.key.toLowerCase() === "i") setTool("picker");
+  else if (e.key === " ") { e.preventDefault(); $("btnPlay").click(); }
+});
+
+/* ============ API de teste ============ */
+window.AF = {
+  getState() {
+    return { name: animName, size, fps, pingpong, playing, frameCount: frames.length,
+      current, tool, color, onion: { ...onion }, previewIdx };
+  },
+  getFrames() { return cloneFrames(frames); },
+  getFrame(i) { return cloneFrame(frames[i]); },
+  getPixel(frame, x, y) { return frames[frame][y * size + x]; },
+  setPixel(frame, x, y, c) { pushUndo(frame); setPixel(frame, x, y, c); renderAll(); autosave(); },
+  fillAt(frame, x, y, c) { pushUndo(frame); floodFill(frame, x, y, c); renderAll(); autosave(); },
+  selectFrame(i) { selectFrame(i); },
+  setTool(t) { setTool(t); },
+  setColor(c) { setColor(c); },
+  setFPS(n) { setFps(n); },
+  setOnion(prev, next) { onion.prev = !!prev; onion.next = !!next;
+    $("chkOnionPrev").checked = onion.prev; $("chkOnionNext").checked = onion.next; renderEditor(); },
+  previewFrame() { return previewIdx; },
+  frameDataURL(i) {
+    const c = document.createElement("canvas");
+    c.width = size; c.height = size;
+    drawFrameOnto(c.getContext("2d"), size, frames[i], 1);
+    return c.toDataURL();
+  },
+  editorDataURL() { return editor.toDataURL(); },
+  previewDataURL() { return preview.toDataURL(); },
+  exportGIF() { return bytesToBase64(exportGIFBytes()); },
+  exportSheetPNG() { return exportSheetDataURL(); },
+  exportJSON() { return exportJSONData(); },
+  importJSON(d) {
+    let obj = d;
+    if (typeof d === "string") {
+      try { obj = JSON.parse(d); } catch (e) { return { ok: false, error: "JSON inválido: o texto não é um JSON válido." }; }
+    }
+    return importJSONData(obj);
+  },
+  importImage(dataURL) { return importImageDataURL(dataURL); },
+  applyPreset(name) { document.querySelector("[data-preset='" + name + "']").click(); },
+  undo() { doUndo(); },
+  redo() { doRedo(); }
+};
+
+/* ============ início ============ */
+(function init() {
+  let restored = false;
+  try {
+    const raw = localStorage.getItem(LS_CURRENT);
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (!validateAnimData(d)) { importJSONData(d); restored = true; }
+    }
+  } catch (e) { /* ignora autosave corrompido */ }
+  if (!restored) {
+    const p = presetLia();
+    size = p.size; frames = cloneFrames(p.frames); fps = p.fps; animName = p.name;
+  }
+  syncFpsUI();
+  renderMascot();
+  renderAll();
+  renderLibrary();
+  requestAnimationFrame((t) => { previewLast = t; requestAnimationFrame(tickPreview); });
+})();
+</script>
+</body>
+</html>
